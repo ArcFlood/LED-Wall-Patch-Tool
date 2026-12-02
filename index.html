@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LED Wall Patch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: setup strip, then wall front preview and rear patch bay with the load sheet beside it (stacks on narrow screens). Single dark "backstage" look on purpose. */
+:root{
+  --bg:#0b0e1a; --panel:#141a2e; --panel2:#1b2240; --edge:#2c3456; --ink:#e7eaf6; --muted:#97a0c4;
+  --data:#3fa9ff; --good:#63e08a; --warn:#ffd23f; --bad:#ff5d5d; --caution:#ff9f1a;
+  --pixel:'Press Start 2P',ui-monospace,Menlo,monospace; --body:'VT323',ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}body{margin:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.2;padding:16px;padding-block:16px 28px}
+h1{font-family:var(--pixel);font-size:14px;letter-spacing:1px;margin:0;color:var(--warn);text-wrap:balance}
+h2{font-family:var(--pixel);font-size:9px;letter-spacing:1px;margin:0 0 8px;color:var(--muted);text-transform:uppercase}
+.top{display:flex;gap:10px 18px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.topl{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;flex:1;min-width:0}
+.pgrp{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}.pgrp[hidden]{display:none}
+.pchk{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:17px;cursor:pointer}.pchk input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--caution)}
+@media (max-width:640px){.top{flex-direction:column-reverse;align-items:stretch}.pgrp{align-self:flex-end}}
+.spec{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted)}
+.spec b{color:var(--ink);font-weight:400;font-variant-numeric:tabular-nums}
+.setup{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:14px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f span{font-family:var(--pixel);font-size:8px;color:var(--muted);letter-spacing:.5px}
+.f input{width:84px}
+.f input#lname{width:190px}
+.grp{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:8px 10px 10px;border:2px solid var(--edge);min-width:0}
+.grp>b{font-family:var(--pixel);font-size:8px;font-weight:400;color:var(--warn);width:100%;letter-spacing:.5px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button[aria-selected="true"]{border-color:var(--warn);background:#2a3060}
+.tabs i{display:inline-block;width:10px;height:10px;margin-right:8px;vertical-align:-1px}
+.ap{display:inline-flex;flex-wrap:wrap;gap:6px}
+.load .oth{font-family:var(--pixel);font-size:8px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+@media (max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel);border:3px solid var(--edge);padding:12px;min-width:0}
+.fwrap{overflow-x:auto}
+.front{display:block;width:100%;height:auto;image-rendering:pixelated;background:#000;border:2px solid #000}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select,input{font-family:var(--pixel);font-size:9px;letter-spacing:.5px;color:var(--ink);background:var(--panel2);border:3px solid var(--edge);padding:10px 12px;min-height:40px}
+button{cursor:pointer}
+input{font-family:var(--body);font-size:20px;padding:6px 10px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,input:focus-visible,[data-port]:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.go{background:#1d4d2e;border-color:var(--good)}
+button.warn{background:#4a1f24;border-color:var(--bad)}
+.ap{display:inline-flex}.ap select{border-right:none}
+.rear{overflow-x:auto;background:#0e1222;border:2px solid #000}
+.rear svg{display:block;height:auto;touch-action:manipulation}
+.mins{margin:-4px 0 12px;color:var(--muted);font-size:18px}.mins b{color:var(--ink);font-weight:400}.mins .bad{color:var(--bad)}
+.msg{min-height:26px;margin-top:8px;color:var(--warn)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:17px;margin-top:6px}
+.sw{display:inline-block;width:14px;height:6px;vertical-align:middle;margin-right:6px}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.load{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-variant-numeric:tabular-nums}
+.load .t{font-family:var(--pixel);font-size:8px;color:var(--muted)}
+.meter{height:12px;background:#0b0e1a;border:2px solid var(--edge);position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--good)}
+.meter i.w{background:var(--caution)}.meter i.x{background:var(--bad)}
+.meter s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.6}
+.num{font-size:18px;white-space:nowrap}
+.issues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.issues li{padding:6px 8px;border-left:5px solid var(--muted);background:#0f1427}
+.issues li.e{border-color:var(--bad)}.issues li.w{border-color:var(--caution)}.issues li.ok{border-color:var(--good)}
+.issues li b{font-family:var(--pixel);font-size:8px;font-weight:400;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td{padding:3px 0;border-bottom:1px solid var(--edge)}td:last-child{text-align:right;padding-left:8px}
+.tag{font-family:var(--pixel);font-size:7px;padding:2px 4px;margin-left:6px;vertical-align:middle;background:#4a3a10;color:var(--warn)}
+.src{color:var(--muted);font-size:16px;margin-top:14px}
+.src a{color:var(--data)}
+@keyframes pulse{50%{opacity:.25}}
+.tgt{animation:pulse 1s steps(2) infinite}
+.rhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:8px}.rhead h2{margin:0}
+.seg{display:inline-flex}.seg button{min-height:36px;padding:8px 10px}.seg button+button{border-left:none}.seg button[aria-pressed="true"]{border-color:var(--warn);background:#2a3060;color:var(--warn)}
+#rear [data-port]{touch-action:none}#rear.hl .cab{opacity:.12}#rear.hl .cab.on{opacity:1;stroke-width:5}#rear.hl .pnl.on{stroke:#ffffff;stroke-width:3}
+.zoom{display:flex;align-items:center;gap:8px}.zoom span{font-family:var(--pixel);font-size:8px;color:var(--muted)}.zoom input{width:160px;padding:0;min-height:32px;accent-color:var(--warn)}.zoom b{font-weight:400;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.load [data-hl]{cursor:default}.load [data-hl].on{text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.tgt{animation:none}}
+</style>
+
+</head>
+<body>
+<div class="top">
+  <div class="topl"><h1 id="title">LED WALL</h1>
+  <div class="spec" id="spec"></div></div>
+  <div class="pgrp" id="printgrp" hidden><button type="button" id="b-print">PRINT ALL SCREENS (PDF)</button><label class="pchk"><input type="checkbox" id="pw-hide"> Hide 80% power warnings on print</label></div>
+</div>
+
+<div class="tabs" id="tabs" role="tablist" aria-label="Screens"></div>
+
+<div class="setup">
+  <div class="grp"><b>SHOW · shared by every screen</b>
+  <label class="f" for="proc"><span>PROCESSOR</span><select id="proc"></select></label>
+  <label class="f" for="units"><span>UNITS</span><select id="units"></select></label>
+  <label class="f" for="volt"><span>SERVICE</span><select id="volt"><option value="120">120 V</option><option value="208" selected>208 V</option></select></label>
+  <label class="f" for="circs"><span>20 A CIRCUITS</span><input id="circs" type="number" min="1" max="24" value="8"></label>
+  </div>
+  <div class="grp"><b id="grpScreen">THIS SCREEN</b>
+  <label class="f" for="lname"><span>NAME</span><input id="lname" type="text" maxlength="24" value="SCREEN 1"></label>
+  <label class="f" for="panel"><span>PANEL</span><select id="panel"></select></label>
+  <label class="f" for="cols"><span>COLUMNS</span><input id="cols" type="number" min="1" max="30" value="14"></label>
+  <label class="f" for="rows"><span>ROWS</span><input id="rows" type="number" min="1" max="20" value="2"></label>
+  <button type="button" class="warn" id="b-del">DELETE SCREEN</button>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="box">
+    <div class="rhead"><h2>Front · live test pattern at true pixel count</h2><label class="zoom" for="zoom"><span>SCALE</span><input id="zoom" type="range" min="1" max="100" step="1" value="100" aria-describedby="zoomv"><b id="zoomv">100%</b></label></div>
+    <div class="fwrap"><canvas class="front" id="front" width="10" height="10" aria-label="Front of the wall"></canvas></div>
+    <div class="bar">
+      <button type="button" class="go" id="b-auto">LOAD RECOMMENDED PATCH</button>
+      <button type="button" class="warn" id="b-clear">CLEAR SCREEN CABLES</button>
+      <span class="ap"><select id="pat-data" aria-label="Data auto-patch pattern"><option value="rows">ROWS</option><option value="cols">COLUMNS</option></select><select id="st-data" aria-label="Data home runs start at"><option value="tl">FROM TOP LEFT</option><option value="tr">FROM TOP RIGHT</option><option value="bl">FROM BOTTOM LEFT</option><option value="br">FROM BOTTOM RIGHT</option></select><select id="tgt-data" aria-label="Data ports to use"></select><button type="button" id="b-data">AUTO DATA</button></span>
+      <span class="ap"><select id="pat-pwr" aria-label="Power auto-patch pattern"><option value="rows">ROWS</option><option value="cols">COLUMNS</option></select><select id="st-pwr" aria-label="Power home runs start at"><option value="tl">FROM TOP LEFT</option><option value="tr">FROM TOP RIGHT</option><option value="bl">FROM BOTTOM LEFT</option><option value="br">FROM BOTTOM RIGHT</option></select><select id="tgt-pwr" aria-label="Circuits to use"></select><button type="button" id="b-pwr">AUTO POWER</button></span>
+    </div>
+    <div class="mins" id="mins" role="note"></div>
+    <div class="rhead"><h2>Rear · click a port, then click where it goes</h2>
+    <div class="seg" id="view" role="group" aria-label="Cables shown"><button type="button" data-v="all" aria-pressed="true">ALL</button><button type="button" data-v="data" aria-pressed="false">DATA ONLY</button><button type="button" data-v="pwr" aria-pressed="false">POWER ONLY</button></div></div>
+    <div class="rear"><svg id="rear" aria-label="Rear of the wall with processors and power distro"></svg></div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:linear-gradient(90deg,#4fa3ff,#ff9a4f,#4fff8e,#ff4fd9)"></i>etherCON data (jumper 5 ft · home run from processor), color = processor port, same as the front</span>
+      <span><i class="sw" style="background:#ff9f43"></i><span id="pwrLegend">TRUE1</span> power (jumper 4 ft · feeder from distro), color = circuit</span>
+      <span>Processor ports and circuits are filled in the color of the screen using them (S1, S2...), on every screen; another screen's ports are locked here.</span>
+      <span>Drag a used processor port or circuit onto another one to move that home run or feeder (onto a used one swaps them). Click a port or cable to select it (Shift-click, or drag a box on empty space, to select several); press Delete to unplug the selection, Esc or click empty space to clear. With one port selected, click another port to attach, or to move that cable end there. Data and power each have a pattern (rows or columns), a start corner where the home runs land, and a count (AUTO, or exactly N ports or circuits, spread evenly; never over one port's pixels or 20 A). Changing any of them re-patches that kind right away and keeps the ports or circuits you already use.</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="box"><h2>Data · processor ports</h2><div class="load" id="dataLoad"></div></div>
+    <div class="box"><h2 id="pwrTitle">Power</h2><div class="load" id="pwrLoad"></div></div>
+    <div class="box"><h2>Check</h2><ul class="issues" id="issues"></ul></div>
+    <div class="box"><h2>Cable pull</h2><table id="pull"></table></div>
+  </div>
+</div>
+
+<div class="src" id="src"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+/* ---------- gear catalog (published specs; DERIVED values are labelled) ---------- */
+/* Power limits = TMU Video Team Operations Handbook ("Power: panels per circuit": 80% of a 20 A circuit at max draw). Manufacturer limits shown for reference. */
+var PANELS={
+  f5ip:{name:'Chauvet F5IP',short:'F5IP',mm:[500,1000],px:[84,168],W:345,conn:'TRUE1',link:{120:5,208:9},mfr:{120:6,208:11},
+    src:'TMU handbook; <a href="https://cdn01.4wall.com/cms/rentals/files/f62335c0ad8cfe.pdf" target="_blank" rel="noopener">4Wall F5IP spec sheet</a>'},
+  f3:{name:'Chauvet F3X',short:'F3X',mm:[500,1000],px:[128,256],W:269,conn:'TRUE1',link:{120:7,208:12},mfr:{120:8,208:14},
+    src:'TMU handbook; <a href="https://chauvetvideo.com/f3/" target="_blank" rel="noopener">Chauvet F3 page</a>'},
+  gmar:{name:'GCL Gmars P2.6',short:'GMARS',mm:[500,500],px:[192,192],W:143,conn:'powerCON',link:{120:13,208:23},mfr:null,hang:20,stack:12,
+    src:'TMU handbook; GCL Gmars cut sheet'}};
+var PROCS={
+  vip43:{name:'Chauvet VIP Drive 43Nova 2',short:'VIP 43NOVA2',own:3,ports:4,total:2600000},
+  vx600:{name:'NovaStar VX600',short:'VX600',own:1,ports:6,total:3900000},
+  vx1000:{name:'NovaStar VX1000',short:'VX1000',own:2,ports:10,total:6500000},
+  vx16s:{name:'NovaStar VX16s',short:'VX16S',own:1,ports:16,total:10400000}};
+var PORT_PX=650000,BRK=20,DATA_JUMP=1.52,PWR_JUMP=1.22;
+var CIRC=['#ff9f43','#ffd23f','#63e08a','#ff6bd6','#b48cff','#4fd1c5','#ff8a8a','#a7e36b','#7cc4ff','#f7b267','#d38cff','#5fe3b0'];
+var PORTHUE=[205,28,140,320,265,175,50,0,95,235,300,120,15,190,80,250];
+/* ---------- state ---------- */
+var CFG={panel:'f5ip',cols:14,rows:2,proc:'auto',units:1,V:208,circs:8,tgtData:'auto',tgtPwr:'auto'},PAT={data:'rows',pwr:'rows'};
+try{var sv=JSON.parse(localStorage.getItem('ledwall-cfg')||'null');if(sv&&PANELS[sv.panel])CFG=Object.assign(CFG,sv);}catch(e){}
+var cables=[],sel=null,SEL=new Set(),band=null,ZOOM=100,drag=null,ST={},VIEW='all',RUN=null,HL=null,NOWARN=false;
+/* ---------- screens (layers): each has its own panel, size and cables; processor, service and distro are shared ---------- */
+var LCOL=['#3fa9ff','#ff6bd6','#63e08a','#ffd23f','#b48cff','#ff9f43'],MAXL=LCOL.length,LAYERS=null,CUR=0,FROMSAVE=false;
+function mkLayer(o){var used={};(LAYERS||[]).forEach(function(L){used[L.col]=1;});var col=LCOL.filter(function(c){return !used[c];})[0]||LCOL[0],n=(LAYERS||[]).length+1,names={};
+  (LAYERS||[]).forEach(function(L){names[L.name]=1;});while(names['SCREEN '+n])n++;
+  return Object.assign({name:'SCREEN '+n,col:col,panel:'f5ip',cols:14,rows:2,tgtData:'auto',tgtPwr:'auto',pat:{data:'rows',pwr:'rows'},cables:[]},o||{});}
+try{var s2=JSON.parse(localStorage.getItem('ledwall-v2')||'null');
+  if(s2&&s2.layers&&s2.layers.length){var ok=s2.layers.filter(function(L){return L&&PANELS[L.panel]&&Array.isArray(L.cables)&&L.cols>=1&&L.rows>=1;}).slice(0,MAXL);
+    if(ok.length){LAYERS=[];ok.forEach(function(L){LAYERS.push(mkLayer({name:String(L.name||'').slice(0,24)||undefined,col:LCOL.indexOf(L.col)>=0?L.col:undefined,panel:L.panel,cols:Math.min(30,+L.cols),rows:Math.min(20,+L.rows),tgtData:L.tgtData||'auto',tgtPwr:L.tgtPwr||'auto',pat:L.pat&&L.pat.data?L.pat:{data:'rows',pwr:'rows'},cables:L.cables,units:Array.isArray(L.units)?L.units:null}));});
+      LAYERS.forEach(function(L,j){if(!L.name)L.name='SCREEN '+(j+1);if(!L.col)L.col=LCOL[j];});
+      CUR=Math.max(0,Math.min(LAYERS.length-1,+s2.cur||0));if(s2.g)['proc','units','V','circs','hideWarn'].forEach(function(k){if(s2.g[k]!=null)CFG[k]=s2.g[k];});if(s2.g.zoom>=1&&s2.g.zoom<=100)ZOOM=+s2.g.zoom;FROMSAVE=true;}}}catch(e){LAYERS=null;}
+if(CFG.V!==120)CFG.V=208;if(CFG.proc!=='auto'&&!PROCS[CFG.proc])CFG.proc='auto';
+if(!LAYERS)LAYERS=[mkLayer({panel:CFG.panel,cols:CFG.cols,rows:CFG.rows,tgtData:CFG.tgtData,tgtPwr:CFG.tgtPwr})];
+function saveCur(){var L=LAYERS[CUR];L.panel=CFG.panel;L.cols=CFG.cols;L.rows=CFG.rows;L.tgtData=CFG.tgtData;L.tgtPwr=CFG.tgtPwr;L.pat=PAT;L.cables=cables;}
+function loadL(j){CUR=j;var L=LAYERS[j];CFG.panel=L.panel;CFG.cols=L.cols;CFG.rows=L.rows;CFG.tgtData=L.tgtData;CFG.tgtPwr=L.tgtPwr;PAT=L.pat;cables=L.cables;SEL.clear();}
+/* run fn with each screen loaded as the current one, then put the current screen back */
+function eachLayer(fn){saveCur();var keep=CUR;for(var j=0;j<LAYERS.length;j++){loadL(j);fn(j,LAYERS[j]);}loadL(keep);}
+/* which other screen has a home run / feeder on this processor port or circuit (-1 = none) */
+function otherUse(k){for(var j=0;j<LAYERS.length;j++){if(j===CUR)continue;var cs=LAYERS[j].cables;for(var i=0;i<cs.length;i++)if(cs[i].a===k)return j;}return -1;}
+function ownerOf(k){return cableAt(k)?CUR:otherUse(k);}
+function layerChain(L,key){var cs=L.cables,n=0,t=key,seen={},out=key.indexOf('vx')===0?':dout':':pout';for(;;){var c=null;for(var i=0;i<cs.length;i++)if(cs[i].a===t){c=cs[i];break;}if(!c)break;var p=c.b.split(':')[0];if(seen[p])break;seen[p]=1;n++;t=p+out;}return n;}
+function layerPx(L){var p=PANELS[L.panel];return L.cols*L.rows*p.px[0]*p.px[1];}
+function showPx(){saveCur();return LAYERS.reduce(function(s,L){return s+layerPx(L);},0);}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function save(){try{saveCur();localStorage.setItem('ledwall-v2',JSON.stringify({g:{proc:CFG.proc,units:CFG.units,V:CFG.V,circs:CFG.circs,hideWarn:!!CFG.hideWarn,zoom:ZOOM},layers:LAYERS,cur:CUR}));}catch(e){}}
+var svg=document.getElementById('rear'),NS='http://www.w3.org/2000/svg';
+function P(){return PANELS[CFG.panel];}
+function N(){return CFG.cols*CFG.rows;}
+function panelPx(){return P().px[0]*P().px[1];}
+function perPort(){return Math.floor(PORT_PX/panelPx());}
+function lim(){return P().link[CFG.V];}
+/* processor rack: AUTO gives every screen its own processor(s) from the owned stock; a picked model is one shared setup */
+var RACK=[];
+function AUTOP(){return CFG.proc==='auto';}
+function uModel(u){return PROCS[(RACK[u-1]||RACK[0]).k];}
+function allUnits(){return RACK.map(function(_,i){return i+1;});}
+function myUnits(){var L=LAYERS[CUR],m=(L.units||[]).filter(function(u){return u<=RACK.length;});return m.length?m:allUnits();}
+function proc(){return uModel(myUnits()[0]);}
+function nPorts(){return myUnits().reduce(function(s,u){return s+uModel(u).ports;},0);}
+function unitsPx(us){return us.reduce(function(s,u){return s+uModel(u).total;},0);}
+function procDesc(us,long){return us.map(function(u){var n=unitName(u),M=uModel(u);return long?n.replace(M.short,M.name):n;}).join(' + ');}
+function unitOwner(u){if(!AUTOP())return -1;for(var j=0;j<LAYERS.length;j++)if((LAYERS[j].units||[]).indexOf(u)>=0)return j;return -1;}
+/* processor names people use: model, numbered only when the rack has more than one of that model */
+function unitName(u){var k=RACK[u-1].k,same=[];RACK.forEach(function(r,i){if(r.k===k)same.push(i+1);});return PROCS[k].short+(same.length>1?' #'+(same.indexOf(u)+1):'');}
+function rackTxt(){return RACK.map(function(r,i){var o=unitOwner(i+1);return unitName(i+1)+(o>=0?' ('+LAYERS[o].name+')':'');}).join(', ');}
+var ROWL='ABCDEFGHIJKLMNOPQRST';
+function name(i){return ROWL[Math.floor(i/CFG.cols)]+(i%CFG.cols+1);}
+function at(c,r){return r*CFG.cols+c;}
+/* auto processor: smallest owned setup with enough ports and pixels */
+function dataStarts(){var cap=perPort();return {rows:{length:alignedRuns('data',cap).length},packed:{length:Math.ceil(N()/cap)}};}
+/* smallest processor setup left in stock that fits one screen (rows layout first, then packed chains) */
+function pickFor(stock,nr,np,px){var opts=[];Object.keys(PROCS).forEach(function(k){for(var u=1;u<=stock[k];u++)opts.push({k:k,u:u,ports:PROCS[k].ports*u,px:PROCS[k].total*u});});
+  if(!opts.length)return null;opts.sort(function(a,b){return a.ports-b.ports||a.px-b.px;});
+  var i;for(i=0;i<opts.length;i++)if(opts[i].ports>=nr&&opts[i].px>=px)return opts[i];
+  for(i=0;i<opts.length;i++)if(opts[i].ports>=np&&opts[i].px>=px)return opts[i];return opts.reduce(function(a,b){return b.ports>a.ports||(b.ports===a.ports&&b.px>a.px)?b:a;});}
+/* rebuild the rack, then move every screen's home runs onto its new units; returns screens that lost data home runs */
+var SHORT=[];
+function buildRack(){saveCur();var old=LAYERS.map(function(L){return Array.isArray(L.units)?L.units.slice():null;}),wasAuto=buildRack.mode==='auto';RACK=[];SHORT=[];
+  if(!AUTOP()){for(var u=0;u<CFG.units;u++)RACK.push({k:CFG.proc});LAYERS.forEach(function(L){L.units=allUnits();});}
+  else{var stock={};Object.keys(PROCS).forEach(function(k){stock[k]=PROCS[k].own;});
+    eachLayer(function(j,L){var ds=dataStarts(),pk=pickFor(stock,ds.rows.length,ds.packed.length,N()*panelPx());L.units=[];
+      if(!pk){SHORT.push(j);return;}stock[pk.k]-=pk.u;for(var i=0;i<pk.u;i++){RACK.push({k:pk.k});L.units.push(RACK.length);}});
+    if(!RACK.length)RACK.push({k:'vx16s'});}
+  buildRack.mode=CFG.proc==='auto'?'auto':'manual';
+  var taken={},lostData=[];
+  LAYERS.forEach(function(L,j){var o=old[j],before=L.cables.filter(function(c){return c.k==='data'&&c.home;}).length;
+    function mapK(k){var m=/^vx:(\d+)-(\d+)$/.exec(k);if(!m)return k;var u=+m[1],p=+m[2],nu;
+      if(!AUTOP())nu=u<=RACK.length?u:null;              /* shared setup: same unit number */
+      else{var idx=o&&wasAuto?o.indexOf(u):u-1;nu=idx>=0&&idx<L.units.length?L.units[idx]:null;}   /* own processor: same position in this screen's units */
+      if(nu==null||p>uModel(nu).ports)return null;var nk='vx:'+nu+'-'+p;if(taken[nk]!=null&&taken[nk]!==j)return null;taken[nk]=j;return nk;}
+    L.cables=L.cables.map(function(c){var a=mapK(c.a);return a?Object.assign({},c,{a:a}):null;}).filter(Boolean);
+    if(L.cables.filter(function(c){return c.k==='data'&&c.home;}).length<before)lostData.push(j);});
+  cables=LAYERS[CUR].cables;return lostData;}
+/* data only, after a processor change: re-plan with this screen's pattern, start and count */
+function autoData(){planKind('data');}
+/* ---------- geometry (1 unit = 1 cm) ---------- */
+var X0=30,Y0=30;
+function pw(){return P().mm[0]/10;}function ph(){return P().mm[1]/10;}
+function panelXY(i){return [X0+(i%CFG.cols)*pw(),Y0+Math.floor(i/CFG.cols)*ph()];}
+function wallBottom(){return Y0+CFG.rows*ph();}
+function procBoxW(u){return uModel(u).ports*26+14;}
+function shownUnits(){return AUTOP()?myUnits():allUnits();}
+function unitX(u){var x=X0,su=shownUnits();for(var i=0;i<su.length;i++){if(su[i]===u)return x;x+=procBoxW(su[i])+16;}return -9999;}
+function rackW(){var su=shownUnits(),l=su[su.length-1];return unitX(l)+procBoxW(l);}
+function pos(k){var m=k.split(':');
+  if(m[0]==='vx'){var uu=+m[1].split('-')[0],pp=+m[1].split('-')[1];return [unitX(uu)+20+(pp-1)*26,wallBottom()+62];}
+  if(m[0]==='ds')return [X0+20+(+m[1]-1)*40,wallBottom()+142];
+  var xy=panelXY(+m[0].slice(1)),W=pw(),H=ph(),o={din:[.26*W,.24*H],dout:[.74*W,.24*H],pin:[.26*W,.78*H],pout:[.74*W,.78*H]}[m[1]];return [xy[0]+o[0],xy[1]+o[1]];}
+function kind(k){var m=k.split(':')[1];if(k.indexOf('vx')===0||m==='din'||m==='dout')return 'data';return 'pwr';}
+function isOut(k){return k.indexOf('vx')===0||k.indexOf('ds')===0||/out$/.test(k);}
+function panelOf(k){return k[0]==='p'?+k.split(':')[0].slice(1):null;}
+function cableAt(k){for(var i=0;i<cables.length;i++)if(cables[i].a===k||cables[i].b===k)return cables[i];return null;}
+function nextFrom(outKey){var c=cableAt(outKey);return c?panelOf(c.b):null;}
+function dist(a,b){var p=pos(a),q=pos(b);return Math.hypot(p[0]-q[0],p[1]-q[1])/100;}
+function vxKeys(){var o=[];RACK.forEach(function(r,i){for(var p=1;p<=PROCS[r.k].ports;p++)o.push('vx:'+(i+1)+'-'+p);});return o;}
+function myVx(){var o=[];myUnits().forEach(function(u){for(var p=1;p<=uModel(u).ports;p++)o.push('vx:'+u+'-'+p);});return o;}
+function shownVx(){var o=[];shownUnits().forEach(function(u){for(var p=1;p<=uModel(u).ports;p++)o.push('vx:'+u+'-'+p);});return o;}
+function dsKeys(){var o=[];for(var n=1;n<=CFG.circs;n++)o.push('ds:'+n);return o;}
+function freeVx(){return myVx().filter(function(k){return otherUse(k)<0;});}
+function freeDs(){return dsKeys().filter(function(k){return otherUse(k)<0;});}
+function portLabel(k){var m=k.split(':')[1].split('-');return (shownUnits().length>1?unitName(+m[0])+' ':'')+'P'+m[1];}
+/* ---------- simulation ---------- */
+function compute(){var L=lim(),Pn={pow:[],data:[],idx:[],why:[],port:[],pp:[],unit:[]},circ=[],ports=[],V=CFG.V,W=P().W;
+  for(var i=0;i<N();i++){Pn.pow[i]=0;Pn.data[i]=0;Pn.why[i]='';}
+  for(var n=1;n<=CFG.circs;n++){var ch=[],t=nextFrom('ds:'+n),seen={};while(t!=null&&!seen[t]){seen[t]=1;ch.push(t);t=nextFrom('p'+t+':pout');}
+    var amps=ch.length*W/V,over=amps>BRK+1e-9,warn=!over&&ch.length>L;circ.push({n:n,ch:ch,amps:amps,over:over,warn:warn});ch.forEach(function(p){if(over)Pn.why[p]='trip';else{Pn.pow[p]=n;if(warn)Pn.hot=(Pn.hot||{}),Pn.hot[p]=1;}});}
+  vxKeys().forEach(function(k,ix){var dc=[],u=nextFrom(k),sn={};while(u!=null&&!sn[u]){sn[u]=1;dc.push(u);u=nextFrom('p'+u+':dout');}
+    var broke=-1;for(var j=0;j<dc.length;j++){var p=dc[j];
+      if(broke>=0){if(!Pn.why[p])Pn.why[p]='chain';continue;}
+      if(!Pn.pow[p]){broke=j;if(!Pn.why[p])Pn.why[p]='nopow';continue;}
+      if(j>=perPort()){if(!Pn.why[p])Pn.why[p]='cap';continue;}
+      Pn.data[p]=ix+1;Pn.port[p]=portLabel(k);Pn.pp[p]='P'+k.split('-')[1];Pn.unit[p]=unitName(+k.split(':')[1].split('-')[0]);Pn.idx[p]=j+1;}
+    ports.push({k:k,ix:ix+1,ch:dc,px:dc.length*panelPx(),over:dc.length>perPort(),broke:broke});});
+  ST={P:Pn,circ:circ,ports:ports,lim:L};}
+/* ---------- connect rules ---------- */
+function msg(t,bad){var e=document.getElementById('msg');e.textContent=t||'';e.style.color=bad?'var(--bad)':'var(--warn)';}
+function downstream(startPanel,k){var seen={},t=startPanel,out=k==='data'?'dout':'pout';while(t!=null&&!seen[t]){seen[t]=1;t=nextFrom('p'+t+':'+out);}return seen;}
+function check(a,b){if(a===b)return 'Same port.';if(kind(a)!==kind(b))return kind(a)==='data'?'Data goes to a data port, not power.':'Power goes to a power port, not data.';
+  var o=isOut(a)?a:b,i=isOut(a)?b:a;if(isOut(o)&&isOut(i))return 'Both are outputs. Run OUT to IN.';if(!isOut(o))return 'Both are inputs. Run OUT to IN.';
+  var ou=otherUse(o);if(ou>=0)return label(o)+' is used by '+LAYERS[ou].name+'. Switch to that screen to change it.';
+  if(cableAt(o))return 'That output already has a cable.';if(cableAt(i))return 'That input already has a cable. Tap it to unplug first.';
+  var po=panelOf(o),pi=panelOf(i);if(po!=null&&po===pi)return 'Can’t loop a panel into itself.';
+  if(po!=null){var d=dist(o,i),max=kind(o)==='data'?DATA_JUMP:PWR_JUMP;if(d>max)return (kind(o)==='data'?'5 ft data jumper':'4 ft '+P().conn+' jumper')+' reaches '+max.toFixed(2)+' m; this run is '+d.toFixed(2)+' m.';
+    if(downstream(pi,kind(o))[po])return 'That would loop the chain back on itself.';}
+  return {o:o,i:i};}
+function connect(a,b){var r=check(a,b);if(typeof r==='string'){msg(r,true);return false;}
+  cables.push({a:r.o,b:r.i,k:kind(r.o),home:panelOf(r.o)==null});msg((kind(r.o)==='data'?'Data ':'Power ')+label(r.o)+' → '+label(r.i));render();return true;}
+function label(k){var m=k.split(':');if(m[0]==='vx')return unitName(+m[1].split('-')[0])+' P'+m[1].split('-')[1];if(m[0]==='ds')return 'circuit C'+m[1];return name(+m[0].slice(1))+' '+{din:'DATA IN',dout:'DATA OUT',pin:'PWR IN',pout:'PWR OUT'}[m[1]];}
+function unplug(c){cables.splice(cables.indexOf(c),1);msg('Unplugged '+label(c.a)+' → '+label(c.b)+'.');render();}
+/* ---------- auto-patch planner: pattern (rows / columns) + start corner + count ----------
+   Lines are rows (or columns) taken in order from the start corner. Each run snakes through its own lines,
+   always beginning on the start side. Aligned runs keep whole lines together; when a line is longer than one
+   port / circuit carries it is cut into equal pieces; otherwise the wall is one snake cut into equal runs. */
+function startOf(k){return PAT[k+'Start']||'tl';}
+function wallLines(k){var cor=startOf(k),top=cor[0]==='t',left=cor[1]==='l',R=CFG.rows,C=CFG.cols,o=[];
+  if(PAT[k]==='cols'){for(var s=0;s<C;s++){var c=left?s:C-1-s,l=[];for(var t=0;t<R;t++)l.push(at(c,top?t:R-1-t));o.push(l);}}
+  else{for(var s2=0;s2<R;s2++){var r=top?s2:R-1-s2,l2=[];for(var t2=0;t2<C;t2++)l2.push(at(left?t2:C-1-t2,r));o.push(l2);}}return o;}
+function groupRuns(lines,sizes){var runs=[],i=0;sizes.forEach(function(g){var run=[];for(var j=0;j<g;j++){var l=lines[i+j];run=run.concat(j%2?l.slice().reverse():l);}runs.push(run);i+=g;});return runs;}
+function evenSizes(total,n){var o=[],b=Math.floor(total/n),x=total%n;for(var i=0;i<n;i++)o.push(b+(i<x?1:0));return o;}
+/* fewest runs that keep whole lines (or equal pieces of one line) together */
+function alignedRuns(k,cap){var L=wallLines(k),len=L[0].length;
+  if(len<=cap){var g=Math.floor(cap/len),n=Math.ceil(L.length/g);return groupRuns(L,evenSizes(L.length,n));}
+  var m=Math.ceil(len/cap),out=[];L.forEach(function(l){var at0=0;evenSizes(len,m).forEach(function(sz){out.push(l.slice(at0,at0+sz));at0+=sz;});});return out;}
+function packedRuns(k,n){var L=wallLines(k),path=groupRuns(L,[L.length])[0],out=[],at0=0;evenSizes(path.length,n).forEach(function(sz){out.push(path.slice(at0,at0+sz));at0+=sz;});return out;}
+/* exactly n runs: whole lines when they divide well, else pieces of lines, else one snake cut evenly */
+function runsFor(k,n,cap){var L=wallLines(k),len=L[0].length;
+  if(n<=L.length){var sz=evenSizes(L.length,n);if(Math.max.apply(null,sz)*len<=cap)return groupRuns(L,sz);}
+  else if(n%L.length===0&&Math.ceil(len/(n/L.length))<=cap){var m=n/L.length,out=[];L.forEach(function(l){var a0=0;evenSizes(len,m).forEach(function(z){out.push(l.slice(a0,a0+z));a0+=z;});});return out;}
+  return packedRuns(k,n);}
+function hardCap(k){return k==='data'?perPort():Math.floor(BRK*CFG.V/P().W+1e-9);}
+function avail(k){return k==='data'?freeVx().length:freeDs().length;}
+function tgt(k){var t=k==='data'?CFG.tgtData:CFG.tgtPwr;return t==='auto'?null:Math.max(1,Math.min(+t,avail(k),N()));}
+/* choose the runs for one kind; returns {runs, err} */
+function planRuns(k){var t=tgt(k),hard=hardCap(k),need=Math.ceil(N()/hard),free=avail(k);
+  if(t!=null){if(t<need)return {err:k==='data'?t+' port'+(t>1?'s':'')+' can’t carry '+N()+' panels ('+hard+' per port). Use at least '+need+'.':t+' circuit'+(t>1?'s':'')+' would be over 20 A ('+hard+' '+P().short+' max at '+CFG.V+' V). Use at least '+need+'.'};return {runs:runsFor(k,t,hard)};}
+  if(k==='data'){var al=alignedRuns('data',hard);if(al.length<=Math.max(free,1)||al.length<=need)return {runs:al};return {runs:packedRuns('data',need)};}
+  var cap=lim(),n=Math.ceil(N()/cap),al2=alignedRuns('pwr',cap);if(al2.length===n)return {runs:al2};
+  if(n>free&&free>=need)n=free;return {runs:runsFor('pwr',n,n<Math.ceil(N()/cap)?hard:cap)};}
+/* lay the cables: the ports / circuits already in use for this kind first (lowest number at the start corner), then the next free ones */
+function planKind(k){var r=planRuns(k);if(r.err)return r;var inS=k==='data'?':din':':pin',outS=k==='data'?':dout':':pout',order={};
+  r.runs.forEach(function(run,i){run.forEach(function(p){order[p]=i;});});
+  var all=k==='data'?myVx():dsKeys(),mine=cables.filter(function(c){return c.k===k&&c.home&&isHome(c.a);}).map(function(c){return c.a;}).sort(function(x,y){return all.indexOf(x)-all.indexOf(y);});
+  var keys=mine.concat((k==='data'?freeVx():freeDs()).filter(function(x){return mine.indexOf(x)<0;}));
+  cables=cables.filter(function(c){return c.k!==k;});var placed=Math.min(r.runs.length,keys.length);
+  for(var i=0;i<placed;i++){var run=r.runs[i];cables.push({a:keys[i],b:'p'+run[0]+inS,k:k,home:true});for(var j=1;j<run.length;j++)cables.push({a:'p'+run[j-1]+outS,b:'p'+run[j]+inS,k:k});}
+  r.keys=keys.slice(0,placed);r.short=r.runs.length-placed;return r;}
+var CORNER={tl:'top left',tr:'top right',bl:'bottom left',br:'bottom right'};
+function kindMsg(k,r){if(r.err)return r.err;var sz=r.runs.map(function(x){return x.length;}),head=(k==='data'?'Data':'Power')+' by '+(PAT[k]==='cols'?'columns':'rows')+' from '+CORNER[startOf(k)]+': ';
+  var body=r.keys.map(function(key,i){return (k==='data'?portLabel(key):'C'+key.split(':')[1])+' '+sz[i];}).join(', ')+' panels';
+  if(k==='pwr'){var mx=Math.max.apply(null,sz),A=mx*P().W/CFG.V;body+=', max '+A.toFixed(1)+' A ('+Math.round(A/BRK*100)+'%)'+(mx>lim()?', over the TMU 80% limit':'');}
+  if(r.short>0)body+='. Needs '+r.short+' more '+(k==='data'?'data port':'circuit')+(r.short>1?'s':'');return head+body+'.';}
+function autoKind(k){var r=planKind(k);msg(kindMsg(k,r),!!(r.err||r.short));render();}
+/* recommended: data in rows, power balanced at the TMU limit (or your counts), from each kind's start corner */
+function auto(){cables=[];PAT.data='rows';PAT.pwr='rows';syncPat();var a=planKind('data'),b=planKind('pwr');
+  msg('Recommended patch. '+kindMsg('data',a)+' '+kindMsg('pwr',b),!!(a.err||b.err||a.short||b.short));render();}
+/* ---------- drawing ---------- */
+function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e;}
+function txt(x,y,s,a,p){var e=el('text',Object.assign({x:x,y:y,'font-family':'VT323, ui-monospace, monospace','font-size':10,fill:'#97a0c4'},a||{}),p);e.textContent=s;return e;}
+function cablePath(a,b){var p=pos(a),q=pos(b);if(panelOf(a)!=null&&panelOf(b)!=null&&Math.abs(q[1]-p[1])>ph()*.4){var bx=Math.max(p[0],q[0])+10;return 'M'+p[0]+' '+p[1]+' C'+bx+' '+p[1]+' '+bx+' '+q[1]+' '+q[0]+' '+q[1];}
+  if(panelOf(a)==null){/* home run: rise from the rack straight up into the wall */var lift=Math.min(60,Math.abs(p[1]-q[1])*.5);return 'M'+p[0]+' '+p[1]+' C'+p[0]+' '+(p[1]-lift)+' '+q[0]+' '+(q[1]+lift)+' '+q[0]+' '+q[1];}
+  var dy=Math.max(14,Math.abs(q[0]-p[0])*.25+12);return 'M'+p[0]+' '+p[1]+' C'+p[0]+' '+(p[1]+dy)+' '+q[0]+' '+(q[1]+dy)+' '+q[0]+' '+q[1];}
+/* data color per run = the processor port's hue on the front test pattern (brighter for the dark rear view, darker on paper) */
+function hex(h,sat,l){sat/=100;l/=100;function f(n){var k=(n+h/30)%12,a=sat*Math.min(l,1-l),v=l-a*Math.max(-1,Math.min(k-3,9-k,1));return ('0'+Math.round(v*255).toString(16)).slice(-2);}return '#'+f(0)+f(8)+f(4);}
+function portCol(k){var ix=vxKeys().indexOf(k);if(ix<0)return '#8b93ad';var h=PORTHUE[ix%PORTHUE.length],c=hex(h,85,64);INK[c]=hex(h,75,36);return c;}
+function colorOf(c){if(c.k==='data'){var r=RUN&&RUN.by.get(c);return r&&r.indexOf('vx:')===0?portCol(r):'#8b93ad';}var t=c.a,seen=0;while(t.indexOf('ds:')!==0&&seen<999){var up=null;for(var i=0;i<cables.length;i++)if(cables[i].b===t.replace('out','in')){up=cables[i];break;}if(!up)return '#8b93ad';t=up.a;seen++;}return CIRC[(+t.split(':')[1]-1)%CIRC.length];}
+function vb(){var w=Math.max(X0+CFG.cols*pw(),rackW()+16,X0+CFG.circs*40+30)+30;return [w,wallBottom()+(LAYERS.length>1?196:190)];}
+/* run = one home run plus every jumper after it; key is the home output (processor port / circuit), or the top of an orphan chain */
+function runs(){var by=new Map(),pd={},pp={},inMap={};cables.forEach(function(c){inMap[c.b]=c;});
+  cables.forEach(function(c){var t=c.a,n=0;while(panelOf(t)!=null&&n<999){var up=inMap[t.replace('out','in')];if(!up)break;t=up.a;n++;}by.set(c,t);(c.k==='data'?pd:pp)[panelOf(c.b)]=t;});
+  return {by:by,d:pd,p:pp};}
+function runForPort(k){if(!RUN)return null;var pn=panelOf(k);if(pn==null)return cableAt(k)?k:null;return (kind(k)==='data'?RUN.d:RUN.p)[pn]||null;}
+function hilite(r){if(r===HL)return;HL=r;svg.classList.toggle('hl',!!r);[].forEach.call(svg.querySelectorAll('.on'),function(e){e.classList.remove('on');});
+  [].forEach.call(document.querySelectorAll('.load [data-hl].on'),function(e){e.classList.remove('on');});
+  if(!r)return;[].forEach.call(svg.querySelectorAll('[data-run="'+r+'"],[data-rd="'+r+'"],[data-rp="'+r+'"]'),function(e){e.classList.add('on');});
+  var row=document.querySelector('.load [data-hl="'+r+'"]');if(row)row.classList.add('on');}
+function render(){sel=SEL.size===1?SEL.values().next().value:null;compute();RUN=runs();HL=null;svg.classList.remove('hl');var Pn=ST.P,W=pw(),H=ph(),tall=H>=80,v=vb();svg.innerHTML='';svg.setAttribute('viewBox','0 0 '+v[0]+' '+v[1]);svg.style.width=Math.max(v[0]*1.15*ZOOM/100,40)+'px';document.getElementById('front').style.width=ZOOM+'%';
+  el('rect',{x:0,y:0,width:v[0],height:v[1],fill:'#0e1222'});
+  for(var i=0;i<N();i++){var xy=panelXY(i),pw_=Pn.pow[i],dt=Pn.data[i],g=el('g',{});
+    el('rect',{class:'pnl','data-rd':RUN.d[i]||'','data-rp':RUN.p[i]||'',x:xy[0]+1,y:xy[1]+1,width:W-2,height:H-2,fill:pw_?(dt?'#1d2a4a':'#241a2a'):'#121626',stroke:Pn.why[i]==='trip'?'#ff5d5d':(!NOWARN&&Pn.hot&&Pn.hot[i])?'#ff9f1a':'#3a4268','stroke-width':(!NOWARN&&Pn.hot&&Pn.hot[i])||Pn.why[i]==='trip'?2.5:1.5},g);
+    txt(xy[0]+W/2,xy[1]+H*.52,name(i),{'text-anchor':'middle','font-size':tall?13:11,fill:'#e7eaf6'},g);
+    txt(xy[0]+W/2,xy[1]+H*(tall?.63:.66),dt?(Pn.port[i]+'·'+Pn.idx[i]):(pw_?'NO DATA':'OFF'),{'text-anchor':'middle','font-size':tall?9:7,fill:dt?portCol(vxKeys()[dt-1]):(pw_?'#ffd23f':'#5b6488')},g);
+    el('circle',{cx:xy[0]+W/2,cy:xy[1]+H*(tall?.4:.36),r:2,fill:dt?'#63e08a':(pw_?'#ff5d5d':'#2a3150')},g);
+    if(tall){txt(xy[0]+.26*W,xy[1]+12,'IN',{'text-anchor':'middle','font-size':8},g);txt(xy[0]+.74*W,xy[1]+12,'OUT',{'text-anchor':'middle','font-size':8},g);}}
+  /* distro first, then power cables, then processors on top: feeders run under the processors */
+  var dy=wallBottom()+118;el('rect',{x:X0,y:dy,width:CFG.circs*40+14,height:LAYERS.length>1?58:46,fill:'#151b30',stroke:'#3a4268','stroke-width':1.5});txt(X0+6,dy+11,'POWER DISTRO · '+CFG.V+' V · '+CFG.circs+' × 20 A · '+P().conn,{'font-size':9,fill:'#e7eaf6'});
+  var multi=LAYERS.length>1;
+  function ownTag(k,q){var o=ownerOf(k);if(multi&&o>=0)txt(q[0],q[1]+28,'S'+(o+1),{'text-anchor':'middle','font-size':10,fill:LAYERS[o].col,'data-own':o+1});}
+  for(var d=1;d<=CFG.circs;d++){var q2=pos('ds:'+d);txt(q2[0],q2[1]+17,'C'+d,{'text-anchor':'middle','font-size':9,fill:CIRC[(d-1)%CIRC.length]});ownTag('ds:'+d,q2);}
+  function drawCable(c){if(VIEW!=='all'&&c.k!==VIEW)return;var r=RUN.by.get(c);if(SEL.has(c.a)&&SEL.has(c.b))el('path',{d:cablePath(c.a,c.b),fill:'none',stroke:'#ffd23f','stroke-width':8,'stroke-linecap':'round',opacity:.55});el('path',{class:'cab','data-run':r,d:cablePath(c.a,c.b),fill:'none',stroke:colorOf(c),'stroke-width':c.k==='data'?2.2:3,'stroke-linecap':'round',opacity:.92});
+    var hit=el('path',{'data-hit':r,d:cablePath(c.a,c.b),fill:'none',stroke:'transparent','stroke-width':12,style:'cursor:pointer'});hit.addEventListener('click',function(e){e.stopPropagation();if(drag)return;if(!e.shiftKey)SEL.clear();SEL.add(c.a);SEL.add(c.b);msg('Selected '+label(c.a)+' → '+label(c.b)+'. Delete key removes it.');render();});}
+  cables.filter(function(c){return c.k==='pwr';}).forEach(drawCable);
+  shownUnits().forEach(function(u){var M=uModel(u),bx=unitX(u),by=wallBottom()+38;el('rect',{x:bx,y:by,width:procBoxW(u),height:LAYERS.length>1?58:46,fill:'#151b30',stroke:'#3a4268','stroke-width':1.5});
+    txt(bx+6,by+11,unitName(u)+' · '+M.ports+' OUT',{'font-size':9,fill:'#e7eaf6'});
+    for(var p=1;p<=M.ports;p++){var q=pos('vx:'+u+'-'+p);txt(q[0],q[1]+17,String(p),{'text-anchor':'middle','font-size':9});ownTag('vx:'+u+'-'+p,q);}});
+  cables.filter(function(c){return c.k==='data';}).forEach(drawCable);
+  var keys=[];for(var j=0;j<N();j++)['din','dout','pin','pout'].forEach(function(s){keys.push('p'+j+':'+s);});
+  keys=keys.concat(shownVx());for(var b=1;b<=CFG.circs;b++)keys.push('ds:'+b);
+  keys.forEach(function(k){var p=pos(k),used=!!cableAt(k),dk=kind(k)==='data',ok=sel&&sel!==k&&typeof check(sel,k)!=='string',home=panelOf(k)==null,oth=home?otherUse(k):-1;
+    var oc=oth>=0?LAYERS[oth].col:(multi&&home&&used?LAYERS[CUR].col:null),fillU=dk?(function(){var r=runForPort(k);return r&&r.indexOf('vx:')===0?portCol(r):'#3fa9ff';})():'#c9cede';
+    var g=el('g',{'data-port':k,tabindex:0,role:'button','aria-label':label(k)+(used?' (connected)':oth>=0?' (used by '+LAYERS[oth].name+')':''),style:'cursor:pointer'});
+    if(oth>=0)g.setAttribute('data-lock',oth+1);
+    if(VIEW!=='all'&&kind(k)!==VIEW){g.setAttribute('opacity',.22);g.style.pointerEvents='none';g.removeAttribute('tabindex');}
+    if(ok)el('circle',{cx:p[0],cy:p[1],r:9,fill:'none',stroke:'#ffd23f','stroke-width':2,class:'tgt'},g);
+    if(dk)el('rect',{x:p[0]-5,y:p[1]-5,width:10,height:10,fill:oc||(used?fillU:'#0b0e1a'),stroke:SEL.has(k)?'#ffd23f':(oc||'#3fa9ff'),'stroke-width':SEL.has(k)?2.5:1.6},g);
+    else{el('circle',{cx:p[0],cy:p[1],r:5.5,fill:oc||(used?fillU:'#0b0e1a'),stroke:SEL.has(k)?'#ffd23f':(oc||'#c9cede'),'stroke-width':SEL.has(k)?2.5:1.6},g);el('rect',{x:p[0]-1,y:p[1]-6.5,width:2,height:3,fill:'#0b0e1a'},g);}
+    el('circle',{cx:p[0],cy:p[1],r:12,fill:'transparent'},g);});
+  drawFront();sheets();renderTabs();save();}
+function drawFront(){var cv=document.getElementById('front'),PX=P().px,Pn=ST.P;cv.width=CFG.cols*PX[0];cv.height=CFG.rows*PX[1];var c=cv.getContext('2d');c.imageSmoothingEnabled=false;
+  var cell=Math.max(8,Math.round(PX[0]/4)),fs=Math.max(14,Math.round(PX[0]/4));
+  for(var i=0;i<N();i++){var x=(i%CFG.cols)*PX[0],y=Math.floor(i/CFG.cols)*PX[1];
+    var off=!Pn.pow[i];/* panel present but dark: dim outline + label so the wall never looks empty */
+    if(off||!Pn.data[i]){c.fillStyle=off?'#0c0e16':'#000';c.fillRect(x,y,PX[0],PX[1]);c.strokeStyle=Pn.why[i]==='trip'?'#7a1c1c':'#2c3350';c.lineWidth=2;c.strokeRect(x+1,y+1,PX[0]-2,PX[1]-2);
+      c.fillStyle=off?'#4a5276':'#ff6b6b';c.textAlign='center';c.textBaseline='middle';fitText(c,Pn.why[i]==='trip'?'TRIPPED':off?'OFF':'NO DATA',x+PX[0]/2,y+PX[1]/2,fs,PX[0]*.9);continue;}
+    var h=PORTHUE[(Pn.data[i]-1)%PORTHUE.length];c.fillStyle='hsl('+h+',62%,42%)';c.fillRect(x,y,PX[0],PX[1]);
+    c.fillStyle='rgba(0,0,0,.28)';for(var gy=0;gy<PX[1];gy+=cell)for(var gx=0;gx<PX[0];gx+=cell)if(((gx+gy)/cell)%2)c.fillRect(x+gx,y+gy,cell,cell);
+    c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=1;c.strokeRect(x+.5,y+.5,PX[0]-1,PX[1]-1);
+    if(!NOWARN&&Pn.hot&&Pn.hot[i]){c.strokeStyle='#ff9f1a';c.lineWidth=Math.max(3,Math.round(PX[0]/28));c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,PX[0]-c.lineWidth,PX[1]-c.lineWidth);c.lineWidth=1;}
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+PX[0],y+PX[1]);c.moveTo(x+PX[0],y);c.lineTo(x,y+PX[1]);c.strokeStyle='rgba(255,255,255,.35)';c.stroke();
+    var bw=Math.round(PX[0]*.86),us=Math.round(fs*.7),ul=wrapLines(c,Pn.unit[i],us,bw-6),bh=Math.round(fs*1.5+ul.length*us*1.05+fs*.2),top=y+(PX[1]-bh)/2;
+    c.fillStyle='rgba(0,0,0,.85)';c.fillRect(x+(PX[0]-bw)/2,top,bw,bh);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
+    fitText(c,Pn.pp[i]+'·'+Pn.idx[i],x+PX[0]/2,top+fs*.8,Math.round(fs*1.15),bw-4);c.fillStyle='#cfd5ea';ul.forEach(function(t,n){fitText(c,t,x+PX[0]/2,top+fs*1.55+us*1.05*(n+.5),us,bw-6);});}}
+/* processor name on one line if it fits at a readable size, else split at spaces */
+function wrapLines(c,t,size,maxW){c.font=size+'px VT323, ui-monospace, monospace';if(c.measureText(t).width<=maxW)return [t];var w=t.split(' '),out=[],cur='';
+  w.forEach(function(x){var tr=cur?cur+' '+x:x;if(cur&&c.measureText(tr).width>maxW){out.push(cur);cur=x;}else cur=tr;});if(cur)out.push(cur);return out;}
+/* draw centred text, shrinking it until it fits the width */
+function fitText(c,t,x,y,size,maxW){var s=size;do{c.font=s+'px VT323, ui-monospace, monospace';if(c.measureText(t).width<=maxW||s<=8)break;s--;}while(true);c.fillText(t,x,y);}
+function meter(frac,limitFrac,state){return '<div class="meter"><i class="'+state+'" style="width:'+Math.min(100,frac*100).toFixed(1)+'%"></i>'+(limitFrac?'<s style="left:'+(limitFrac*100).toFixed(1)+'%"></s>':'')+'</div>';}
+function sheets(){var Pn=ST.P,L=ST.lim,V=CFG.V,h='',pp=perPort(),pnl=P();
+  /* header */
+  var tw=CFG.cols*pnl.mm[0]/1000,th=CFG.rows*pnl.mm[1]/1000,px=N()*panelPx();
+  document.getElementById('pwrLegend').textContent=pnl.conn;
+  document.getElementById('title').textContent=LAYERS[CUR].name+' · '+pnl.short+' · '+CFG.cols+' × '+CFG.rows+' · '+procDesc(myUnits());
+  document.getElementById('spec').innerHTML='<span>Size <b>'+tw.toFixed(2)+' × '+th.toFixed(2)+' m</b></span><span>Canvas <b>'+CFG.cols*pnl.px[0]+' × '+CFG.rows*pnl.px[1]+' px</b></span><span>Panels <b>'+N()+'</b></span><span>Pixels <b>'+px.toLocaleString()+'</b></span><span>Per port <b>'+pp+' panels</b></span><span>Per circuit <b>'+L+' @ '+V+' V</b> (TMU 80%) · max '+Math.floor(BRK*V/pnl.W+1e-9)+' (100%)</span>';
+  function othRow(k,lbl,lc,extra){var o=otherUse(k);if(o<0)return false;var L=LAYERS[o],n=layerChain(L,k);
+    h+='<span class="t" style="color:'+(lc||L.col)+'">'+lbl+'</span><span class="oth" style="color:'+L.col+'" title="'+esc(L.name)+'">USED BY S'+(o+1)+'</span><span class="num">'+n+' '+PANELS[L.panel].short+extra(L,n)+'</span>';return true;}
+  var shown=0,mine=myVx();ST.ports.filter(function(p){return mine.indexOf(p.k)>=0;}).forEach(function(p){if(othRow(p.k,portLabel(p.k),null,function(){return '';}))return;if(!p.ch.length&&shown>=1&&p.ix>2)return;if(!p.ch.length)shown++;var f=p.px/PORT_PX;h+='<span class="t"'+(p.ch.length?' data-hl="'+p.k+'"':'')+'>'+portLabel(p.k)+'</span>'+meter(f,0,p.over?'x':f>.9?'w':'')+'<span class="num">'+p.ch.length+'/'+pp+' · '+(p.px/1000).toFixed(0)+'k px</span>';});
+  document.getElementById('dataLoad').innerHTML=h;
+  document.getElementById('pwrTitle').textContent='Power · '+V+' V 20 A circuits · '+L+' '+pnl.short+' max';h='';var shownC=0;
+  ST.circ.forEach(function(c){if(othRow('ds:'+c.n,'C'+c.n,CIRC[(c.n-1)%CIRC.length],function(L,n){return ' · '+(n*PANELS[L.panel].W/V).toFixed(1)+' A';}))return;if(!c.ch.length){if(shownC>=1)return;shownC++;}var f=c.amps/BRK;h+='<span class="t"'+(c.ch.length?' data-hl="ds:'+c.n+'"':'')+' style="color:'+CIRC[(c.n-1)%CIRC.length]+'">C'+c.n+'</span>'+meter(f,.8,c.over?'x':c.warn?'w':'')+'<span class="num">'+c.ch.length+'/'+L+' · '+c.amps.toFixed(1)+' A</span>';});
+  document.getElementById('pwrLoad').innerHTML=h;
+  /* checks */
+  var I=[],lit=0,nopow=[],nodata=[];
+  for(var i=0;i<N();i++){if(Pn.pow[i]&&Pn.data[i])lit++;else if(!Pn.pow[i])nopow.push(name(i));else if(Pn.why[i]!=='cap')nodata.push(name(i));}
+  var hardMax=Math.floor(BRK*V/pnl.W+1e-9);
+  ST.circ.forEach(function(c){if(c.over)I.push(['e','TRIP','C'+c.n+' has '+c.ch.length+' panels = '+c.amps.toFixed(1)+' A at full white, over the 20 A breaker ('+hardMax+' '+pnl.short+' max). It trips.']);
+    else if(c.warn)I.push(['w','80%','C'+c.n+' has '+c.ch.length+' panels = '+c.amps.toFixed(1)+' A ('+Math.round(c.amps/BRK*100)+'%), over the TMU 80% limit of '+L+'. Works, but long full-white content can trip it.']);});
+  ST.ports.forEach(function(p){if(p.over)I.push(['e','DATA',portLabel(p.k)+' chain is '+p.ch.length+' panels = '+p.px.toLocaleString()+' px, over 650,000. Panels after #'+pp+' get no data.']);
+    if(p.broke>=0)I.push(['e','CHAIN',portLabel(p.k)+' passes through '+name(p.ch[p.broke])+', which has no power. An unpowered receiving card does not pass data, so everything after it is dark.']);});
+  var allPx=showPx(),multi=LAYERS.length>1;
+  if(AUTOP()){if(px>unitsPx(myUnits()))I.push(['e','PROC','Wall is '+px.toLocaleString()+' px; '+procDesc(myUnits())+' drives '+unitsPx(myUnits()).toLocaleString()+'.']);}
+  else if(allPx>unitsPx(allUnits()))I.push(['e','PROC',(multi?'All '+LAYERS.length+' screens are ':'Wall is ')+allPx.toLocaleString()+' px; '+procDesc(allUnits())+' drives '+unitsPx(allUnits()).toLocaleString()+'.']);
+  if(AUTOP()&&SHORT.length)I.push(['e','STOCK','Out of processors: every owned unit is assigned, so '+SHORT.map(function(j){return LAYERS[j].name;}).join(', ')+' '+(SHORT.length>1?'share':'shares')+' the other screens\u2019 free ports. Pick a model under PROCESSOR to plan a shared setup instead.']);
+  var needPorts=Math.ceil(N()/pp),fP=avail('data'),fC=avail('pwr');if(needPorts>fP)I.push(['e','PORTS','Wall needs at least '+needPorts+' data ports; '+procDesc(myUnits())+' has '+nPorts()+(fP<nPorts()?' ('+fP+' free, other screens use the rest)':'')+'.']);
+  var needC=Math.ceil(N()/hardCap('pwr'));if(needC>fC)I.push(['e','CIRC','Wall needs at least '+needC+' circuits at '+V+' V; distro has '+CFG.circs+(fC<CFG.circs?' ('+fC+' free, other screens use the rest)':'')+'.']);
+  if(pnl.stack&&CFG.rows>pnl.stack)I.push(['w','STACK',CFG.rows+' rows: GCL allows '+pnl.stack+' panels ground-stacked ('+pnl.hang+' flown with GCL hanging bars).']);
+  if(pnl.hang&&CFG.rows>pnl.hang)I.push(['e','HANG',CFG.rows+' rows exceeds GCL’s '+pnl.hang+'-panel maximum hang.']);
+  if(nopow.length)I.push(['w','POWER',nopow.length+' panel'+(nopow.length>1?'s':'')+' without power: '+nopow.slice(0,30).join(', ')+(nopow.length>30?'…':'')]);
+  if(nodata.length)I.push(['w','DATA',nodata.length+' powered panel'+(nodata.length>1?'s':'')+' without data: '+nodata.slice(0,30).join(', ')+(nodata.length>30?'…':'')]);
+  I.unshift([lit===N()?'ok':'w','LIT',lit+' of '+N()+' panels showing picture.']);
+  document.getElementById('issues').innerHTML=I.map(function(x){return '<li class="'+x[0]+'"><b>'+x[1]+'</b>'+x[2]+'</li>';}).join('');
+  var dj=0,dh=0,pj=0,ph_=0;cables.forEach(function(c){if(c.k==='data'){if(c.home)dh++;else dj++;}else{if(c.home)ph_++;else pj++;}});
+  var onp=ST.circ.reduce(function(s,c){return s+c.ch.length;},0);
+  document.getElementById('pull').innerHTML=[['Data jumper (etherCON, 5 ft)',dj],['Data home run ('+procDesc(myUnits())+' → wall)',dh],[pnl.conn+' power jumper',pj],[pnl.conn+' feeder (distro → wall)',ph_],['Circuits used ('+V+' V 20 A)',ST.circ.filter(function(c){return c.ch.length;}).length],['Max draw, panels on power',(onp*pnl.W).toLocaleString()+' W']].map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('');
+  document.getElementById('src').innerHTML='Specs: '+pnl.name+' '+pnl.mm.join(' × ')+' mm, '+pnl.px.join(' × ')+' px, '+pnl.W+' W max, '+pnl.conn+'. Per 20 A circuit (TMU handbook, 80% at max draw): '+pnl.link[120]+' @ 120 V / '+pnl.link[208]+' @ 208 V'+(pnl.mfr?'; manufacturer allows '+pnl.mfr[120]+' / '+pnl.mfr[208]:'')+'. Sources: '+pnl.src+
+    '. Processors: VX1000 10 ports / 6.5 M px, VX16s 16 / 10.4 M, VX600 6 / 3.9 M, VIP Drive 43Nova 2 4 / 2.6 M (TMU handbook; <a href="https://www.adj.com/products/novastar-vx1000" target="_blank" rel="noopener">ADJ / NovaStar</a>). 650,000 px per Ethernet port (TMU handbook). Loads use max (full-white) draw.';}
+/* ---------- setup controls ---------- */
+function opt(sel,v,t){var o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o);}
+var selP=document.getElementById('panel'),selR=document.getElementById('proc'),selU=document.getElementById('units');
+Object.keys(PANELS).forEach(function(k){opt(selP,k,PANELS[k].name);});
+opt(selR,'auto','AUTO (own processor per screen)');Object.keys(PROCS).forEach(function(k){opt(selR,k,PROCS[k].name);});
+function prune(){var nc=CFG.circs,lost=0;function ok(k){var m=k.split(':');if(m[0]==='vx'){var a=m[1].split('-');return +a[0]<=RACK.length&&+a[1]<=uModel(+a[0]).ports;}if(m[0]==='ds')return +m[1]<=nc;return true;}
+  saveCur();LAYERS.forEach(function(L,j){var n0=L.cables.length;L.cables=L.cables.filter(function(c){return ok(c.a)&&ok(c.b);});lost+=n0-L.cables.length;});cables=LAYERS[CUR].cables;return lost;}
+function applyCfg(load){CFG.cols=Math.max(1,Math.min(30,+document.getElementById('cols').value||1));CFG.rows=Math.max(1,Math.min(20,+document.getElementById('rows').value||1));
+  CFG.panel=selP.value;CFG.proc=selR.value;CFG.V=+document.getElementById('volt').value;CFG.circs=Math.max(1,Math.min(24,+document.getElementById('circs').value||1));
+  if(!AUTOP()){var own=PROCS[CFG.proc].own;CFG.units=Math.max(1,Math.min(own,+selU.value||CFG.units||1));}
+  var lostData=buildRack();
+  selU.innerHTML='';if(AUTOP())opt(selU,'',RACK.length+' in rack');else{for(var u=1;u<=PROCS[CFG.proc].own;u++)opt(selU,u,u+(u>1?' units':' unit'));selU.value=CFG.units;}selU.disabled=AUTOP();
+  var lost=prune(),fixed=[];
+  /* other screens whose data home runs could not move onto their new processor get the recommended data patch again */
+  lostData.forEach(function(j){if(j===CUR&&load)return;saveCur();var keep=CUR;loadL(j);autoData();saveCur();fixed.push(LAYERS[j].name);loadL(keep);});
+  [['data','tgt-data','tgtData','PORT'],['pwr','tgt-pwr','tgtPwr','CIRCUIT']].forEach(function(t){var el_=document.getElementById(t[1]),mx=Math.min(avail(t[0]),N()),cur=CFG[t[2]];el_.innerHTML='';
+    var need=Math.ceil(N()/hardCap(t[0]));opt(el_,'auto','AUTO '+t[3]+'S');for(var n=1;n<=mx;n++){opt(el_,String(n),n+' '+t[3]+(n>1?'S':'')+(n<need?' · too few':''));if(n<need)el_.lastChild.disabled=true;}
+    if(cur!=='auto'&&(+cur>mx||+cur<need))cur='auto';CFG[t[2]]=cur;el_.value=cur;});
+  var nd=Math.ceil(N()/hardCap('data')),nc=Math.ceil(N()/hardCap('pwr')),fP=avail('data'),fC=avail('pwr'),multi=LAYERS.length>1;
+  document.getElementById('mins').innerHTML='Minimum for this screen at '+CFG.V+' V: <b>'+nd+' data port'+(nd>1?'s':'')+'</b> ('+perPort()+' '+P().short+' per port) · <b>'+nc+' circuit'+(nc>1?'s':'')+'</b> ('+hardCap('pwr')+' per 20 A circuit at 100%; '+lim()+' at the TMU 80% limit)'+
+    (multi?' · free for this screen: <b>'+fP+' of '+nPorts()+' ports, '+fC+' of '+CFG.circs+' circuits</b>':'')+
+    (nd>fP?' · <span class="bad">only '+fP+(multi?' free':'')+' processor port'+(fP===1?'':'s')+'</span>':'')+(nc>fC?' · <span class="bad">only '+fC+(multi?' free':'')+' circuit'+(fC===1?'':'s')+'</span>':'')+'.';
+  SEL.clear();if(load)auto();else render();
+  if(fixed.length){var m0=document.getElementById('msg');msg((m0.textContent?m0.textContent+' ':'')+'Processor changed for '+fixed.join(', ')+': data re-patched.');}
+  if(lost){var m=document.getElementById('msg');msg((m.textContent?m.textContent+' ':'')+'Removed '+lost+' cable'+(lost>1?'s':'')+' that used processor ports or circuits this setup no longer has; everything else is kept.',true);}}
+function syncDom(){var L=LAYERS[CUR];selP.value=CFG.panel;document.getElementById('cols').value=CFG.cols;document.getElementById('rows').value=CFG.rows;document.getElementById('lname').value=L.name;
+  selR.value=CFG.proc;document.getElementById('volt').value=CFG.V;document.getElementById('circs').value=CFG.circs;
+  if(CFG.proc!=='auto'){selU.innerHTML='';for(var u=1;u<=PROCS[CFG.proc].own;u++)opt(selU,u,u);selU.value=Math.min(CFG.units||1,PROCS[CFG.proc].own);}
+  document.getElementById('grpScreen').textContent='THIS SCREEN · S'+(CUR+1);syncPat();disarm();}
+function selectLayer(j){saveCur();loadL(j);syncDom();applyCfg(false);}
+var tabSig='';
+function renderTabs(){var t=document.getElementById('tabs'),sig=CUR+'|'+LAYERS.map(function(L){return L.name+L.col;}).join('|');document.getElementById('b-del').disabled=LAYERS.length<2;
+  if(sig===tabSig)return;tabSig=sig;t.innerHTML='';/* rebuilt only when screens change, so a click is never lost to a re-render */
+  LAYERS.forEach(function(L,j){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',j===CUR?'true':'false');
+    b.innerHTML='<i style="background:'+L.col+'"></i>S'+(j+1)+' · '+esc(L.name);b.addEventListener('click',function(){if(j!==CUR){selectLayer(j);msg('Editing '+LAYERS[CUR].name+'.');}});t.appendChild(b);});
+  var add=document.createElement('button');add.type='button';add.id='b-add';add.className='go';add.textContent='+ SCREEN';add.disabled=LAYERS.length>=MAXL;if(add.disabled)add.title='Up to '+MAXL+' screens';
+  add.addEventListener('click',addLayer);t.appendChild(add);
+  document.getElementById('b-del').disabled=LAYERS.length<2;}
+function addLayer(){if(LAYERS.length>=MAXL)return;saveCur();LAYERS.push(mkLayer({panel:CFG.panel,cols:4,rows:2}));selectLayer(LAYERS.length-1);auto();
+  var m=document.getElementById('msg');msg('Added '+LAYERS[CUR].name+' using free ports and circuits. '+m.textContent,m.style.color==='var(--bad)');}
+var delArm=null;function disarm(){clearTimeout(delArm);delArm=null;document.getElementById('b-del').textContent='DELETE SCREEN';}
+document.getElementById('b-del').addEventListener('click',function(){if(LAYERS.length<2)return;
+  if(!delArm){this.textContent='TAP AGAIN TO DELETE';delArm=setTimeout(disarm,3500);return;}
+  disarm();var gone=LAYERS[CUR].name;LAYERS.splice(CUR,1);loadL(Math.max(0,CUR-1));syncDom();applyCfg(false);msg(gone+' deleted. Its ports and circuits are free.');});
+document.getElementById('lname').addEventListener('input',function(e){LAYERS[CUR].name=e.target.value.trim().slice(0,24)||('SCREEN '+(CUR+1));renderTabs();save();
+  document.getElementById('title').textContent=document.getElementById('title').textContent.replace(/^[^·]*·/,LAYERS[CUR].name+' ·');});
+document.getElementById('lname').addEventListener('change',function(){render();});
+/* panel and size change the wall, so it is re-patched; show settings (processor, units, circuits) keep every cable that still fits */
+['panel','cols','rows'].forEach(function(id){document.getElementById(id).addEventListener('change',function(){applyCfg(true);});});
+['proc','units','circs'].forEach(function(id){document.getElementById(id).addEventListener('change',function(){msg('');applyCfg(false);if(!document.getElementById('msg').textContent)msg(id==='circs'?'Distro set to '+CFG.circs+' circuits. Your patch is kept.':'Processor set to '+procDesc(myUnits())+'. Your patch is kept.');});});
+document.getElementById('tgt-data').addEventListener('change',function(e){CFG.tgtData=e.target.value;autoKind('data');});
+document.getElementById('tgt-pwr').addEventListener('change',function(e){CFG.tgtPwr=e.target.value;autoKind('pwr');});
+document.getElementById('volt').addEventListener('change',function(){applyCfg(false);msg('Service set to '+CFG.V+' V: '+lim()+' '+P().short+' per circuit.');});
+/* ---------- view filter and run highlight (mouse / trackpad / pencil hover; touch taps still patch) ---------- */
+function setView(v){VIEW=v;[].forEach.call(document.querySelectorAll('#view button'),function(b){b.setAttribute('aria-pressed',b.getAttribute('data-v')===v?'true':'false');});SEL.clear();render();}
+[].forEach.call(document.querySelectorAll('#view button'),function(b){b.addEventListener('click',function(){setView(b.getAttribute('data-v'));});});
+svg.addEventListener('pointerover',function(e){if(e.pointerType==='touch'||drag)return;var t=e.target,h=t.closest&&t.closest('[data-hit]');if(h){hilite(h.getAttribute('data-hit'));return;}
+  var pg=t.closest&&t.closest('[data-port]');if(pg){hilite(runForPort(pg.getAttribute('data-port')));return;}
+  var gg=t.closest&&t.closest('g'),pn=gg&&gg.querySelector('.pnl');if(pn){hilite(VIEW==='pwr'?pn.getAttribute('data-rp')||null:pn.getAttribute('data-rd')||(VIEW==='all'?pn.getAttribute('data-rp'):'')||null);return;}hilite(null);});
+svg.addEventListener('pointerleave',function(){hilite(null);});
+[].forEach.call(document.querySelectorAll('#dataLoad,#pwrLoad'),function(box){box.addEventListener('pointerover',function(e){if(e.pointerType==='touch')return;var r=e.target.closest&&e.target.closest('[data-hl]');hilite(r?r.getAttribute('data-hl'):null);});box.addEventListener('pointerleave',function(){hilite(null);});});
+/* ---------- input: tap-tap or drag ---------- */
+function portFrom(e){var t=e.target.closest?e.target.closest('[data-port]'):null;return t?t.getAttribute('data-port'):null;}
+/* click a port: select it. With one port already selected, clicking another moves or attaches: a used port's cable end moves to a free port of the same kind and direction, a used processor port / circuit onto another one moves or swaps the run, two free ports connect. */
+function selOnly(k){SEL.clear();SEL.add(k);var c=cableAt(k),ou=panelOf(k)==null?otherUse(k):-1;
+  msg(ou>=0?label(k)+' is used by '+LAYERS[ou].name+'. Switch to that screen to change it.':label(k)+' selected. '+(c?'Click another port to move this end, or press Delete to unplug.':'Click where it goes.'),ou>=0);render();}
+function moveEnd(a,k){var c=cableAt(a),end=c.a===a?'a':'b',other=c[end==='a'?'b':'a'];cables.splice(cables.indexOf(c),1);
+  var r=end==='a'?check(k,other):check(other,k);if(typeof r==='string'){cables.push(c);msg(r,true);return false;}
+  cables.push({a:r.o,b:r.i,k:c.k,home:panelOf(r.o)==null});msg('Moved '+label(a)+' to '+label(k)+'.');return true;}
+function act(a,k){if(isHome(a)&&cableAt(a)&&isHome(k)&&kind(k)===kind(a)&&cableAt(k)){moveHome(a,k);return true;}
+  if(cableAt(a)&&!cableAt(k)&&kind(a)===kind(k)&&isOut(a)===isOut(k)){if(moveEnd(a,k)){SEL.clear();render();return true;}return false;}
+  if(!cableAt(a)&&cableAt(k)&&isHome(k)&&isHome(a)&&kind(a)===kind(k)){moveHome(k,a);return true;}
+  if(cableAt(a)&&cableAt(k)){msg('Both ports already have cables. Unplug one first (Delete).',true);return false;}
+  var r=check(a,k);if(typeof r==='string'){msg(r,true);return false;}SEL.clear();connect(a,k);return true;}
+function pick(k,shift){if(shift){if(SEL.has(k))SEL.delete(k);else SEL.add(k);msg(SEL.size+' port'+(SEL.size===1?'':'s')+' selected. Press Delete to unplug.');render();return;}
+  if(SEL.size===1&&!SEL.has(k)){var a=SEL.values().next().value;if(act(a,k)){SEL.clear();return;}var e=document.getElementById('msg').textContent;SEL.clear();SEL.add(k);render();msg(e,true);return;}
+  if(SEL.size===1&&SEL.has(k)){SEL.clear();msg('');render();return;}selOnly(k);}
+/* Delete / Backspace unplugs every cable on the selected ports */
+function delSel(){var gone=cables.filter(function(c){return SEL.has(c.a)||SEL.has(c.b);});if(!gone.length){msg('Nothing plugged into the selection.');return;}
+  cables=cables.filter(function(c){return gone.indexOf(c)<0;});SEL.clear();msg('Unplugged '+gone.length+' cable'+(gone.length>1?'s':'')+'.');render();}
+document.addEventListener('keydown',function(e){var t=e.target,tag=t&&t.tagName;if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+  if((e.key==='Delete'||e.key==='Backspace')&&SEL.size){e.preventDefault();delSel();}else if(e.key==='Escape'&&SEL.size){SEL.clear();msg('');render();}});
+/* move a home run / feeder: drag its processor port or circuit onto another one (onto a used one of this screen = swap) */
+function isHome(k){return k.indexOf('vx:')===0||k.indexOf('ds:')===0;}
+function moveHome(a,b){var ca=cableAt(a),t=kind(a)==='data'?'processor port':'circuit',la=a[0]==='v'?portLabel(a):'C'+a.split(':')[1],lb=b[0]==='v'?portLabel(b):'C'+b.split(':')[1];
+  if(!isHome(b)||kind(b)!==kind(a))return msg('Drop a '+(kind(a)==='data'?'home run on another processor port':'feeder on another circuit')+'.',true);
+  var ou=otherUse(b);if(ou>=0)return msg(lb+' is used by '+LAYERS[ou].name+'. Pick a free '+t+'.',true);
+  var cb=cableAt(b);ca.a=b;if(cb){cb.a=a;msg('Swapped '+la+' and '+lb+'.');}else msg((kind(a)==='data'?'Home run':'Feeder')+' moved from '+la+' to '+lb+'.');render();}
+function svgPt(e){var m=svg.getScreenCTM();return m?new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()):null;}
+svg.addEventListener('pointerdown',function(e){var k=portFrom(e);if(k){drag={k:k,moved:false,x:e.clientX,y:e.clientY};return;}
+  if(e.target.closest&&e.target.closest('[data-hit]'))return;var q=svgPt(e);if(!q)return;band={x:q.x,y:q.y,cx:e.clientX,cy:e.clientY,shift:e.shiftKey,moved:false,touch:e.pointerType==='touch'};});
+/* drag on empty space = box select (mouse / pen; a finger drag still scrolls) */
+svg.addEventListener('pointermove',function(e){if(!band||band.touch)return;if(!band.moved&&Math.hypot(e.clientX-band.cx,e.clientY-band.cy)>6){band.moved=true;hilite(null);try{svg.setPointerCapture(e.pointerId);}catch(_){}
+    band.r=el('rect',{fill:'rgba(255,210,63,.12)',stroke:'#ffd23f','stroke-width':1.5,'stroke-dasharray':'5 3','pointer-events':'none'});}
+  if(band.moved){var q=svgPt(e);if(!q)return;band.r.setAttribute('x',Math.min(q.x,band.x));band.r.setAttribute('y',Math.min(q.y,band.y));band.r.setAttribute('width',Math.abs(q.x-band.x));band.r.setAttribute('height',Math.abs(q.y-band.y));band.q=q;}});
+svg.addEventListener('pointermove',function(e){if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.moved=true;hilite(null);
+    var p0=pos(drag.k),mv=isHome(drag.k)&&cableAt(drag.k);drag.line=el('line',{x1:p0[0],y1:p0[1],x2:p0[0],y2:p0[1],stroke:mv?'#ffd23f':'#e7eaf6','stroke-width':2,'stroke-dasharray':'4 3','pointer-events':'none'});}
+  if(drag.moved&&drag.line){var q=svgPt(e);if(q){drag.line.setAttribute('x2',q.x);drag.line.setAttribute('y2',q.y);}}});
+svg.addEventListener('pointercancel',function(){if(drag&&drag.line)drag.line.remove();drag=null;if(band&&band.r)band.r.remove();band=null;});
+svg.addEventListener('pointerup',function(e){var B=band;band=null;if(B){if(B.r)B.r.remove();
+    if(B.moved&&B.q){var x0=Math.min(B.x,B.q.x),x1=Math.max(B.x,B.q.x),y0=Math.min(B.y,B.q.y),y1=Math.max(B.y,B.q.y);if(!B.shift)SEL.clear();
+      [].forEach.call(svg.querySelectorAll('[data-port]'),function(g){if(g.style.pointerEvents==='none')return;var k=g.getAttribute('data-port'),p=pos(k);if(p[0]>=x0&&p[0]<=x1&&p[1]>=y0&&p[1]<=y1)SEL.add(k);});
+      msg(SEL.size?SEL.size+' port'+(SEL.size===1?'':'s')+' selected. Press Delete to unplug, Esc to clear.':'');render();}
+    else if(!B.shift&&SEL.size){SEL.clear();msg('');render();}
+    return;}
+  var d=drag;drag=null;if(!d)return;if(d.line)d.line.remove();var under=document.elementFromPoint(e.clientX,e.clientY),k=under&&under.closest?under.closest('[data-port]'):null;k=k&&k.getAttribute('data-port');
+  if(d.moved&&k&&k!==d.k){SEL.clear();if(isHome(d.k)&&cableAt(d.k)){moveHome(d.k,k);return;}if(isHome(d.k)&&isHome(k)&&cableAt(k)&&kind(k)===kind(d.k)){moveHome(k,d.k);return;}connect(d.k,k);return;}if(!d.moved)pick(d.k,e.shiftKey);});
+svg.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&portFrom(e)){e.preventDefault();var k=portFrom(e);pick(k,e.shiftKey);var f=svg.querySelector('[data-port="'+k+'"]');if(f)f.focus();}});
+document.getElementById('b-auto').addEventListener('click',auto);
+/* scale 1-100%: shrinks the front preview and the rear patch view (print is unaffected) */
+var zm=document.getElementById('zoom');function setZoom(v){ZOOM=Math.max(1,Math.min(100,Math.round(+v)||100));zm.value=ZOOM;document.getElementById('zoomv').textContent=ZOOM+'%';if(RACK.length){var vv=vb();svg.style.width=Math.max(vv[0]*1.15*ZOOM/100,40)+'px';}document.getElementById('front').style.width=ZOOM+'%';}
+zm.addEventListener('input',function(){setZoom(zm.value);});zm.addEventListener('change',save);setZoom(ZOOM);
+document.getElementById('b-clear').addEventListener('click',function(){cables=[];SEL.clear();msg(LAYERS[CUR].name+' cables cleared; other screens keep theirs. Start with a home run from the processor and a feeder from the distro.');render();});
+function syncPat(){['data','pwr'].forEach(function(k){document.getElementById('pat-'+k).value=PAT[k];document.getElementById('st-'+k).value=startOf(k);});}
+/* pattern, start corner and count re-patch that kind right away; the AUTO button re-applies */
+['data','pwr'].forEach(function(k){
+  document.getElementById('pat-'+k).addEventListener('change',function(e){PAT[k]=e.target.value;autoKind(k);});
+  document.getElementById('st-'+k).addEventListener('change',function(e){PAT[k+'Start']=e.target.value;autoKind(k);});
+  document.getElementById('b-'+k).addEventListener('click',function(){autoKind(k);});});
+/* ---------- print sheet: PDF built here, handed to the viewer to save and print ---------- */
+var DL=null;
+/* standalone page: plain browser download (inside a Claude artifact the host's downloads capability is used instead) */
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(function(d){DL=d;document.getElementById('printgrp').hidden=!d;}).catch(function(){});
+else{DL={save:function(o){var u=URL.createObjectURL(o.data),a=document.createElement('a');a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);return Promise.resolve({status:'saved'});}};document.getElementById('printgrp').hidden=false;}
+var INK={'#0e1222':'#ffffff','#0b0e1a':'#ffffff','#151b30':'#f1f2f6','#1d2a4a':'#e4ecf9','#241a2a':'#f7e9ec','#121626':'#e9e9ec','#3a4268':'#7a809a','#e7eaf6':'#111111','#97a0c4':'#444a60','#c9cede':'#444a60','#ffd23f':'#a87b00','#63e08a':'#1d7a3a','#5b6488':'#777b8c','#2a3150':'#bbbbbb','#4fd1c5':'#13857b','#ff9f43':'#c4600c','#ff6bd6':'#b0268f','#b48cff':'#6a3fc4','#a7e36b':'#4f8a10','#7cc4ff':'#1d6fb8','#f7b267':'#b06a10','#d38cff':'#8a36c4','#5fe3b0':'#178a62','#ff8a8a':'#b83a3a'};
+/* bounding box of everything drawn except the background, so prints have no empty margins */
+function contentBox(){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;[].forEach.call(svg.children,function(e,i){if(i===0||e.tagName==='line')return;var b;try{b=e.getBBox();}catch(_){return;}if(!b.width&&!b.height)return;
+  x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);});var p=6;return [x0-p,y0-p,x1-x0+2*p,y1-y0+2*p];}
+function svgPng(){return new Promise(function(res,rej){var keepVB=svg.getAttribute('viewBox'),bb=contentBox();svg.setAttribute('viewBox',bb.join(' '));var v=[bb[2],bb[3]],Wd=2400,Ht=Math.round(Wd*v[1]/v[0]),x=new XMLSerializer().serializeToString(svg).replace(/#[0-9a-fA-F]{6}/g,function(c){return INK[c.toLowerCase()]||c;});
+  x=x.replace(/<svg [^>]*?style="[^"]*"/,function(m){return m.replace(/style="[^"]*"/,'');}).replace('<svg ','<svg width="'+Wd+'" height="'+Ht+'" ');svg.setAttribute('viewBox',keepVB);var img=new Image();img.onload=function(){var cv=document.createElement('canvas');cv.width=Wd;cv.height=Ht;var c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,Wd,Ht);c.drawImage(img,0,0,Wd,Ht);res({u:cv.toDataURL('image/jpeg',0.9),a:Ht/Wd});};
+  img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x);});}
+function chainTxt(ch){return ch.length?ch.map(name).join(' > '):'-';}
+function pullCounts(L){var o={},pn=PANELS[L.panel],ps=procDesc(myUnits());function add(k,n){o[k]=(o[k]||0)+n;}
+  L.cables.forEach(function(c){if(c.k==='data')add(c.home?'Data home run ('+ps+' to wall)':'Data jumper (etherCON, 5 ft)',1);else add(c.home?pn.conn+' feeder (distro to wall)':pn.conn+' power jumper',1);});return o;}
+async function printSheet(){if(!window.jspdf){msg('The PDF tool did not load. Check the connection and reload.',true);return;}if(!DL){msg('Saving files is not available in this view.',true);return;}
+  var keepView=VIEW;VIEW='all';NOWARN=document.getElementById('pw-hide').checked;msg('Building the print sheet...');var J=new window.jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'letter'}),W=792,H=612,M=36,y=M,d=new Date(),keep=CUR,multi=LAYERS.length>1,stamp=d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  function clean(t){return String(t).replace(/→/g,'->').replace(/’/g,"'").replace(/×/g,'x').replace(/…/g,'...');}
+  function h(t,sz){if(y+(sz||13)+6>H-M){J.addPage();y=M;}J.setFont('helvetica','bold');J.setFontSize(sz||13);J.text(clean(t),M,y);y+=(sz||13)+6;}
+  function line(t,sz,col){J.setFont('helvetica','normal');J.setFontSize(sz||9.5);J.setTextColor(col||'#111111');var w=J.splitTextToSize(clean(t),W-2*M);if(y+w.length*12>H-M){J.addPage();y=M;}J.text(w,M,y);y+=w.length*12;J.setTextColor('#111111');}
+  var procName=procDesc(allUnits(),true);
+  if(multi){/* show summary: every screen, port map, circuit map, combined pull */
+    saveCur();h('LED SHOW · '+LAYERS.length+' SCREENS · '+CFG.V+' V · '+CFG.circs+' x 20 A circuits',14);line('Printed '+stamp,9,'#444a60');line('Processors: '+rackTxt()+(AUTOP()?' (one per screen)':' (shared by all screens)')+'.',9.5);y+=4;
+    h('Screens',10.5);var tot={},allPx=0;
+    eachLayer(function(j,L){compute();var lit=0;for(var i=0;i<N();i++)if(ST.P.pow[i]&&ST.P.data[i])lit++;var pn=P(),pu=ST.ports.filter(function(p){return p.ch.length;}).map(function(p){return portLabel(p.k);}),cu=ST.circ.filter(function(c){return c.ch.length;}).map(function(c){return 'C'+c.n;});
+      allPx+=N()*panelPx();var pc=pullCounts(L);Object.keys(pc).forEach(function(k){tot[k]=(tot[k]||0)+pc[k];});
+      line('S'+(j+1)+'  '+L.name+': '+pn.name+' '+CFG.cols+' x '+CFG.rows+' = '+N()+' panels, '+(CFG.cols*pn.mm[0]/1000).toFixed(2)+' x '+(CFG.rows*pn.mm[1]/1000).toFixed(2)+' m, '+CFG.cols*pn.px[0]+' x '+CFG.rows*pn.px[1]+' px. Lit '+lit+'/'+N()+'. Processor '+procDesc(myUnits())+'. Data '+(pu.join(', ')||'none')+'. Power '+(cu.join(', ')||'none')+'. Max draw '+(ST.circ.reduce(function(s,c){return s+c.ch.length;},0)*pn.W).toLocaleString()+' W.');});
+    if(!AUTOP())line('Total '+allPx.toLocaleString()+' px of '+unitsPx(allUnits()).toLocaleString()+' the processors drive'+(allPx>unitsPx(allUnits())?' - OVER CAPACITY':'')+'.');y+=6;
+    function owner(k){for(var j=0;j<LAYERS.length;j++)if(LAYERS[j].cables.some(function(c){return c.a===k;}))return j;return -1;}
+    /* two columns, filled top to bottom */
+    function cols2(items){var cw=(W-2*M)/2,rows=Math.ceil(items.length/2),lh=12;J.setFont('helvetica','normal');J.setFontSize(9.5);J.setTextColor('#111111');
+      for(var r0=0;r0<rows;){var fit=Math.max(1,Math.floor((H-M-y)/lh)),n=Math.min(fit,rows-r0);
+        for(var r=0;r<n;r++)for(var c=0;c<2;c++){var it=items[c*rows+r0+r];if(it!=null)J.text(J.splitTextToSize(clean(it),cw-12)[0],M+c*cw,y+r*lh);}
+        y+=n*lh;r0+=n;if(r0<rows){J.addPage();y=M;}}y+=6;}
+    h('Processor ports',10.5);cols2(vxKeys().map(function(k){var o=owner(k);return label(k)+':  '+(o<0?'free':'S'+(o+1)+' '+LAYERS[o].name+' · '+layerChain(LAYERS[o],k)+' panels');}));
+    h('Circuits ('+CFG.V+' V, 20 A)',10.5);cols2(dsKeys().map(function(k){var o=owner(k);if(o<0)return 'C'+k.split(':')[1]+':  free';var n=layerChain(LAYERS[o],k),A=n*PANELS[LAYERS[o].panel].W/CFG.V;
+      return 'C'+k.split(':')[1]+':  S'+(o+1)+' '+LAYERS[o].name+' · '+n+' panels · '+A.toFixed(1)+' A ('+Math.round(A/BRK*100)+'%)'+(A>BRK+1e-9?' · OVER 20 A, TRIPS':A>BRK*.8+1e-9?' · OVER 80%':'');}));
+    h('Cable pull, all screens',10.5);Object.keys(tot).sort().forEach(function(k){line(k+':  '+tot[k]);});}
+  for(var j=0;j<LAYERS.length;j++){if(multi||j>0){J.addPage();y=M;}selectLayer(j);var pnl=P(),L=LAYERS[j];
+    h((multi?'S'+(j+1)+' · ':'')+document.getElementById('title').textContent+' · FRONT',14);
+    line([].map.call(document.querySelectorAll('#spec>span'),function(e){return e.textContent;}).join(' · ')+' · '+CFG.V+' V service · printed '+stamp,9,'#444a60');y+=4;
+    /* fit an image into the rest of the page, centred */
+    function place(u,a){var aw=W-2*M,ah=H-M-y,rw=aw,rh=rw*a;if(rh>ah){rh=ah;rw=rh/a;}J.addImage(u,'JPEG',M+(aw-rw)/2,y,rw,rh);y+=rh+16;}
+    var fv=document.getElementById('front');J.setFont('helvetica','bold');J.setFontSize(9);J.text('FRONT',M,y);y+=6;place(fv.toDataURL('image/jpeg',0.92),fv.height/fv.width);
+    /* rear twice: data only under the front, power only on its own page */
+    var hdr=(multi?'S'+(j+1)+' · ':'')+document.getElementById('title').textContent;
+    /* each rear view at full page width; it gets its own page when it would not fit under what is already there */
+    async function rear(v,t,sub){VIEW=v;render();var im=await svgPng();J.addPage();y=M;h(hdr+' · '+sub,14);
+      J.setFont('helvetica','bold');J.setFontSize(9);J.text(t,M,y);y+=6;place(im.u,im.a);}
+    await rear('data','REAR · DATA ONLY (color = processor port)','DATA');
+    await rear('pwr','REAR · POWER ONLY (color = circuit, '+CFG.V+' V 20 A)','POWER');VIEW='all';}
+  VIEW=keepView;NOWARN=false;selectLayer(keep);
+  var blob=J.output('blob'),fn=(multi?'LED-show-'+LAYERS.length+'-screens-patch.pdf':P().short+'-'+CFG.cols+'x'+CFG.rows+'-'+proc().short+'-patch.pdf').replace(/\s+/g,'');
+  try{await DL.save({filename:fn,data:blob});msg('Print sheet saved'+(multi?' with all '+LAYERS.length+' screens':'')+'. Open the PDF and print it (Letter landscape).');}
+  catch(e){var c=e&&e.code;if(c==='declined')msg('Save cancelled.');else if(c==='rate_limited')msg('A save prompt is already open.');else{msg('Saving is not available here.',true);document.getElementById('b-print').hidden=true;}}}
+document.getElementById('b-print').addEventListener('click',function(){printSheet().catch(function(){NOWARN=false;render();msg('Could not build the print sheet.',true);});});
+/* print option: orange 80% outlines left off the PDF (trips over 20 A always print red) */
+var pwh=document.getElementById('pw-hide');pwh.checked=!!CFG.hideWarn;pwh.addEventListener('change',function(){CFG.hideWarn=pwh.checked;save();});
+loadL(CUR);syncDom();applyCfg(!FROMSAVE);
+})();
+</script>
+</body>
+</html>
